@@ -191,6 +191,21 @@ void on_connect(struct mosquitto *mosq, void *userdata, int result)
     printf("Subscription request sent succesfully!\n");
 }
 
+void on_disconnect(struct mosquitto *mosq, void *userdata, int result)
+{
+    (void)mosq;
+    (void)userdata;
+
+    if (result != 0)
+    {
+        printf("MQTT connection lost! Reconnecting...\n");
+    }
+    else
+    {
+        printf("Disconnected from MQTT broker.\n");
+    }
+}
+
 int mqtt_client_start(MqttClient *client, DeviceStore *store, const char *host, int port, FILE *log_file)
 {
     if (store == NULL || client == NULL || host == NULL || port < 1 || port > 65535)
@@ -228,12 +243,27 @@ int mqtt_client_start(MqttClient *client, DeviceStore *store, const char *host, 
 
     mosquitto_message_callback_set(client->mosq, on_message);
     mosquitto_connect_callback_set(client->mosq, on_connect);
+    mosquitto_disconnect_callback_set(client->mosq, on_disconnect);
 
-    result = mosquitto_connect(client->mosq, host, port, 60);
+    result = mosquitto_reconnect_delay_set(client->mosq, 2, 3, true);
+
     if (result != MOSQ_ERR_SUCCESS)
     {
-        printf("Failed to connect to MQTT broker!\n");
+        printf("Failed to set MQTT reconnect delay!\n");
         mosquitto_destroy(client->mosq);
+        client->mosq = NULL;
+        mosquitto_lib_cleanup();
+        return 0;
+    }
+
+    result = mosquitto_connect_async(client->mosq, host, port, 60);
+    if (result != MOSQ_ERR_SUCCESS)
+    {
+        printf("Failed to initialize MQTT connection: %s\n",
+               mosquitto_strerror(result));
+
+        mosquitto_destroy(client->mosq);
+        client->mosq = NULL;
         mosquitto_lib_cleanup();
         return 0;
     }
