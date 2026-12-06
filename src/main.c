@@ -1,6 +1,9 @@
+
 #include <stdio.h>
 #include <signal.h>
 #include <unistd.h>
+#include <stdlib.h>
+#include <getopt.h>
 
 #include "device.h"
 #include "mqtt_client.h"
@@ -13,16 +16,67 @@ void handle_sigint(int signal_number)
     running = 0;
 }
 
-int main(void)
+void print_help(const char *program_name)
+{
+    printf("Usage: %s [OPTIONS]\n", program_name);
+    printf("Options:\n");
+    printf("  -H HOST    MQTT broker address (default: localhost)\n");
+    printf("  -P PORT    MQTT broker port (default: 1883)\n");
+    printf("  -h         Display this help message\n");
+}
+
+int main(int argc, char *argv[])
 {
     DeviceStore store = {0};
     MqttClient client = {0};
 
+    const char *host = "localhost";
+    int port = 1883;
+
+    int option;
+
+    while ((option = getopt(argc, argv, "H:P:h")) != -1)
+    {
+        switch (option)
+        {
+        case 'H':
+            host = optarg;
+            break;
+
+        case 'P':
+        {
+            char *endptr;
+            long parsed_port = strtol(optarg, &endptr, 10);
+
+            if (endptr == optarg ||
+                *endptr != '\0' ||
+                parsed_port < 1 ||
+                parsed_port > 65535)
+            {
+                printf("Invalid MQTT port!\n");
+                return 1;
+            }
+
+            port = (int)parsed_port;
+            break;
+        }
+
+        case 'h':
+            print_help(argv[0]);
+            return 0;
+
+        default:
+            print_help(argv[0]);
+            return 1;
+        }
+    }
+
     signal(SIGINT, handle_sigint);
 
     printf("Starting IoT Device Monitor...\n");
+    printf("MQTT Broker: %s:%d\n", host, port);
 
-    if (!mqtt_client_start(&client, &store))
+    if (!mqtt_client_start(&client, &store, host, port))
     {
         printf("Failed to start MQTT client!\n");
         return 1;

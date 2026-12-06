@@ -24,7 +24,7 @@ void mqtt_publish_alert(
     snprintf(
         topic,
         sizeof(topic),
-        "iot/devices/%s/alerts",
+        "iot/devices/%s/alert",
         device->id);
 
     cJSON *root = cJSON_CreateObject();
@@ -169,11 +169,11 @@ void on_connect(struct mosquitto *mosq, void *userdata, int result)
     printf("Subscription request sent succesfully!\n");
 }
 
-int mqtt_client_start(MqttClient *client, DeviceStore *store)
+int mqtt_client_start(MqttClient *client, DeviceStore *store, const char *host, int port)
 {
-    if (store == NULL || client == NULL)
+    if (store == NULL || client == NULL || host == NULL || port < 1 || port > 65535)
     {
-        printf("Invalid MQTT client or device store!\n");
+        printf("Invalid MQTT client or device store, host or port!\n");
         return 0;
     }
 
@@ -206,7 +206,7 @@ int mqtt_client_start(MqttClient *client, DeviceStore *store)
     mosquitto_message_callback_set(client->mosq, on_message);
     mosquitto_connect_callback_set(client->mosq, on_connect);
 
-    result = mosquitto_connect(client->mosq, "localhost", 1883, 60);
+    result = mosquitto_connect(client->mosq, host, port, 60);
     if (result != MOSQ_ERR_SUCCESS)
     {
         printf("Failed to connect to MQTT broker!\n");

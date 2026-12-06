@@ -11,7 +11,7 @@ typedef struct
     DeviceStore *store;
 } MqttClient;
 
-int mqtt_client_start(MqttClient *client, DeviceStore *store);
+int mqtt_client_start(MqttClient *client, DeviceStore *store, const char *host, int port);
 void mqtt_client_stop(MqttClient *client);
 
 #endif
