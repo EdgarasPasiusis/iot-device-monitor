@@ -5,6 +5,72 @@
 #include "telemetry.h"
 #include <stdlib.h>
 #include <string.h>
+#include <cjson/cJSON.h>
+
+void mqtt_publish_alert(
+    MqttClient *client,
+    const Device *device,
+    const char *alert,
+    double value)
+{
+    if (client == NULL || client->mosq == NULL ||
+        device == NULL || alert == NULL)
+    {
+        return;
+    }
+
+    char topic[DEVICE_ID_LENGTH + 32];
+
+    snprintf(
+        topic,
+        sizeof(topic),
+        "iot/devices/%s/alerts",
+        device->id);
+
+    cJSON *root = cJSON_CreateObject();
+
+    if (root == NULL)
+    {
+        printf("Failed to create alert JSON!\n");
+        return;
+    }
+
+    cJSON_AddStringToObject(root, "device_id", device->id);
+    cJSON_AddStringToObject(root, "alert", alert);
+    cJSON_AddNumberToObject(root, "value", value);
+    cJSON_AddNumberToObject(root, "timestamp", (double)device->timestamp);
+
+    char *payload = cJSON_PrintUnformatted(root);
+
+    if (payload == NULL)
+    {
+        printf("Failed to create alert payload!\n");
+        cJSON_Delete(root);
+        return;
+    }
+
+    int result = mosquitto_publish(
+        client->mosq,
+        NULL,
+        topic,
+        (int)strlen(payload),
+        payload,
+        0,
+        false);
+
+    if (result == MOSQ_ERR_SUCCESS)
+    {
+        printf("MQTT alert published: %s\n", alert);
+    }
+    else
+    {
+        printf("Failed to publish MQTT alert: %s\n",
+               mosquitto_strerror(result));
+    }
+
+    free(payload);
+    cJSON_Delete(root);
+}
 
 void on_message(
     struct mosquitto *mosq,
@@ -39,9 +105,39 @@ void on_message(
     printf("Received MQTT message!\n");
     printf("Topic: %s\n", message->topic);
 
-    if (telemetry_process(client->store, json))
+    Device *device = telemetry_process(client->store, json);
+
+    if (device != NULL)
     {
-        printf("Telemetry processed successfully!\n");
+        printf("Telemetry processed succesfully!\n");
+        telemetry_check_alerts(device);
+
+        if (device->temperature > 30)
+        {
+            mqtt_publish_alert(
+                client,
+                device,
+                "HIGH_TEMPERATURE",
+                device->temperature);
+        }
+
+        if (device->humidity > 80)
+        {
+            mqtt_publish_alert(
+                client,
+                device,
+                "HIGH_HUMIDITY",
+                device->humidity);
+        }
+
+        if (device->battery < 20)
+        {
+            mqtt_publish_alert(
+                client,
+                device,
+                "LOW_BATTERY",
+                device->battery);
+        }
     }
 
     free(json);
