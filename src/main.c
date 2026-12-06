@@ -32,13 +32,19 @@ int main(int argc, char *argv[])
 
     const char *host = "localhost";
     int port = 1883;
+    const char *log_path = NULL;
+    FILE *log_file = NULL;
 
     int option;
 
-    while ((option = getopt(argc, argv, "H:P:h")) != -1)
+    while ((option = getopt(argc, argv, "H:P:o:h")) != -1)
     {
         switch (option)
         {
+        case 'o':
+            log_path = optarg;
+            break;
+
         case 'H':
             host = optarg;
             break;
@@ -71,14 +77,31 @@ int main(int argc, char *argv[])
         }
     }
 
+    if (log_path != NULL)
+    {
+        log_file = fopen(log_path, "a");
+
+        if (log_file == NULL)
+        {
+            perror("Failed to open log file");
+            return 1;
+        }
+        printf("Logging to file: %s\n", log_path);
+    }
+
     signal(SIGINT, handle_sigint);
 
     printf("Starting IoT Device Monitor...\n");
     printf("MQTT Broker: %s:%d\n", host, port);
 
-    if (!mqtt_client_start(&client, &store, host, port))
+    if (!mqtt_client_start(&client, &store, host, port, log_file))
     {
         printf("Failed to start MQTT client!\n");
+
+        if (log_file != NULL)
+        {
+            fclose(log_file);
+        }
         return 1;
     }
 
@@ -93,6 +116,12 @@ int main(int argc, char *argv[])
     printf("\nShutdown signal received!\n");
 
     mqtt_client_stop(&client);
+
+    if (log_file != NULL)
+    {
+        fclose(log_file);
+        printf("Log file closed.\n");
+    }
 
     printf("IoT Device Monitor stopped.\n");
 

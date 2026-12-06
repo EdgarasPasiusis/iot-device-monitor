@@ -61,6 +61,17 @@ void mqtt_publish_alert(
     if (result == MOSQ_ERR_SUCCESS)
     {
         printf("MQTT alert published: %s\n", alert);
+
+        if (client->log_file != NULL)
+        {
+            fprintf(
+                client->log_file,
+                "MQTT alert published | Topic: %s | Payload: %s\n",
+                topic,
+                payload);
+
+            fflush(client->log_file);
+        }
     }
     else
     {
@@ -104,6 +115,17 @@ void on_message(
 
     printf("Received MQTT message!\n");
     printf("Topic: %s\n", message->topic);
+
+    if (client->log_file != NULL)
+    {
+        fprintf(
+            client->log_file,
+            "Received telemetry | Topic: %s | Payload: %s\n",
+            message->topic,
+            json);
+
+        fflush(client->log_file);
+    }
 
     Device *device = telemetry_process(client->store, json);
 
@@ -169,7 +191,7 @@ void on_connect(struct mosquitto *mosq, void *userdata, int result)
     printf("Subscription request sent succesfully!\n");
 }
 
-int mqtt_client_start(MqttClient *client, DeviceStore *store, const char *host, int port)
+int mqtt_client_start(MqttClient *client, DeviceStore *store, const char *host, int port, FILE *log_file)
 {
     if (store == NULL || client == NULL || host == NULL || port < 1 || port > 65535)
     {
@@ -178,6 +200,7 @@ int mqtt_client_start(MqttClient *client, DeviceStore *store, const char *host, 
     }
 
     client->store = store;
+    client->log_file = log_file;
     client->mosq = NULL;
     printf("Starting MQTT client ...\n");
 
