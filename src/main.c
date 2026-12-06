@@ -22,6 +22,7 @@ void print_help(const char *program_name)
     printf("Options:\n");
     printf("  -H HOST    MQTT broker address (default: localhost)\n");
     printf("  -P PORT    MQTT broker port (default: 1883)\n");
+    printf("  -o FILE    Save telemetry and alerts to a log file\n");
     printf("  -h         Display this help message\n");
 }
 
