@@ -14,16 +14,37 @@ void on_message(
     (void)mosq;
 
     MqttClient *client = userdata;
-    DeviceStore *store = client->store;
-    (void)store;
 
-    if (message == NULL || message->payload == NULL)
+    if (client == NULL ||
+        client->store == NULL ||
+        message == NULL ||
+        message->payload == NULL ||
+        message->payloadlen <= 0)
     {
         return;
     }
 
+    char *json = malloc((size_t)message->payloadlen + 1);
+
+    if (json == NULL)
+    {
+        printf("Failed to allocate memory for MQTT message!\n");
+        return;
+    }
+
+    memcpy(json, message->payload, (size_t)message->payloadlen);
+
+    json[message->payloadlen] = '\0';
+
     printf("Received MQTT message!\n");
     printf("Topic: %s\n", message->topic);
+
+    if (telemetry_process(client->store, json))
+    {
+        printf("Telemetry processed successfully!\n");
+    }
+
+    free(json);
 }
 
 void on_connect(struct mosquitto *mosq, void *userdata, int result)
