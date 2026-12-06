@@ -4,26 +4,26 @@
 #include <cjson/cJSON.h>
 #include <math.h>
 
-int telemetry_process(DeviceStore *store, const char *json)
+Device *telemetry_process(DeviceStore *store, const char *json)
 {
     if (store == NULL || json == NULL)
     {
         printf("Invalid input!\n");
-        return 0;
+        return NULL;
     }
 
     cJSON *root = cJSON_Parse(json);
     if (root == NULL)
     {
         printf("JSON parsing failed!\n");
-        return 0;
+        return NULL;
     }
 
     if (!cJSON_IsObject(root))
     {
         printf("Invalid JSON object!\n");
         cJSON_Delete(root);
-        return 0;
+        return NULL;
     }
 
     cJSON *deviceId = cJSON_GetObjectItemCaseSensitive(root, "device_id");
@@ -34,7 +34,7 @@ int telemetry_process(DeviceStore *store, const char *json)
     {
         printf("Invalid device ID!\n");
         cJSON_Delete(root);
-        return 0;
+        return NULL;
     }
 
     cJSON *temperature = cJSON_GetObjectItemCaseSensitive(root, "temperature");
@@ -42,7 +42,7 @@ int telemetry_process(DeviceStore *store, const char *json)
     {
         printf("Invalid temperature!\n");
         cJSON_Delete(root);
-        return 0;
+        return NULL;
     }
 
     cJSON *humidity = cJSON_GetObjectItemCaseSensitive(root, "humidity");
@@ -53,7 +53,7 @@ int telemetry_process(DeviceStore *store, const char *json)
     {
         printf("Invalid humidity!\n");
         cJSON_Delete(root);
-        return 0;
+        return NULL;
     }
 
     cJSON *battery = cJSON_GetObjectItemCaseSensitive(root, "battery");
@@ -65,7 +65,7 @@ int telemetry_process(DeviceStore *store, const char *json)
     {
         printf("Invalid battery!\n");
         cJSON_Delete(root);
-        return 0;
+        return NULL;
     }
 
     cJSON *timestamp = cJSON_GetObjectItemCaseSensitive(root, "timestamp");
@@ -78,7 +78,7 @@ int telemetry_process(DeviceStore *store, const char *json)
     {
         printf("Invalid timestamp!\n");
         cJSON_Delete(root);
-        return 0;
+        return NULL;
     }
 
     float temperatureValue = temperature->valuedouble;
@@ -91,14 +91,13 @@ int telemetry_process(DeviceStore *store, const char *json)
     {
         printf("Failed to find or create device!\n");
         cJSON_Delete(root);
-        return 0;
+        return NULL;
     }
 
     device_update(device, temperatureValue, humidityValue, batteryValue, timestampValue);
-    telemetry_check_alerts(device);
 
     cJSON_Delete(root);
-    return 1;
+    return device;
 }
 
 void telemetry_check_alerts(const Device *device)
